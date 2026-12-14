@@ -75,24 +75,15 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -164,6 +155,15 @@ import com.github.zly2006.zhihu.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.reading.ReadingCommentOrder
 import com.github.zly2006.zhihu.reading.loadReadingPreferences
 import com.github.zly2006.zhihu.reading.saveReadingPreferences
+import com.github.zly2006.zhihu.ui.components.AppAlertDialog
+import com.github.zly2006.zhihu.ui.components.AppButton
+import com.github.zly2006.zhihu.ui.components.AppCheckbox
+import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
+import com.github.zly2006.zhihu.ui.components.AppDropdownMenu
+import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
+import com.github.zly2006.zhihu.ui.components.AppExposedDropdownMenu
+import com.github.zly2006.zhihu.ui.components.AppIconButton
+import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.CommentAccountSelection
 import com.github.zly2006.zhihu.ui.components.CommentAccountSelector
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
@@ -207,6 +207,9 @@ const val COMMENT_SEND_BUTTON_TAG = "comment_send_button"
 const val COMMENT_SYNC_TO_PIN_TAG = "comment_sync_to_pin"
 const val COMMENT_SYNC_DEFAULT_OFF_TAG = "comment_sync_default_off"
 const val COMMENT_SYNC_DEFAULT_ON_TAG = "comment_sync_default_on"
+const val COMMENT_STYLE_PREFERENCE_KEY = "commentStyle"
+const val COMMENT_STYLE_DEFAULT = "default"
+const val COMMENT_STYLE_COMPACT = "compact"
 const val COMMENT_SORT_SCORE_TAG = "comment_sort_score"
 const val COMMENT_SORT_TIME_TAG = "comment_sort_time"
 const val COMMENT_IMAGE_MENU_OPEN_TAG = "comment_image_menu_open"
@@ -407,11 +410,11 @@ private fun ClickableImageWithMenu(
             modifier = Modifier.fillMaxSize(),
         )
 
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = showContextMenu,
             onDismissRequest = { showContextMenu = false },
         ) {
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_OPEN_TAG),
                 text = { Text("查看图片") },
                 onClick = {
@@ -419,7 +422,7 @@ private fun ClickableImageWithMenu(
                     showContextMenu = false
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_BROWSER_TAG),
                 text = { Text("在浏览器中打开") },
                 onClick = {
@@ -427,7 +430,7 @@ private fun ClickableImageWithMenu(
                     showContextMenu = false
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_SAVE_TAG),
                 text = { Text("保存图片") },
                 onClick = {
@@ -435,7 +438,7 @@ private fun ClickableImageWithMenu(
                     showContextMenu = false
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_SHARE_TAG),
                 text = { Text("分享图片") },
                 onClick = {
@@ -470,6 +473,10 @@ fun CommentScreen(
 ) {
     val paginationEnvironment = rememberPaginationEnvironment(allowGuestAccess = false)
     val readingSettings = rememberSettingsStore()
+    val commentStyle by rememberObservedSetting(readingSettings, COMMENT_STYLE_PREFERENCE_KEY) {
+        getString(COMMENT_STYLE_PREFERENCE_KEY, COMMENT_STYLE_DEFAULT)
+    }
+    val isCompactCommentStyle = commentStyle == COMMENT_STYLE_COMPACT
     val syncPreferenceKey = "commentSyncToPinDefault"
     var defaultSyncToPin by rememberObservedSetting(readingSettings, syncPreferenceKey) {
         getBoolean(syncPreferenceKey, false)
@@ -585,13 +592,28 @@ fun CommentScreen(
             }
         }
     }
-    val commentBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val commentInputBarColor = MaterialTheme.colorScheme.surfaceContainer
-    val actionChipColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val commentUiStyle = com.github.zly2006.zhihu.theme.LocalUiStyle.current
+    val commentGlassTokens = com.github.zly2006.zhihu.theme
+        .liquidGlassSemanticTokens()
+    val commentBackgroundColor = if (commentUiStyle == com.github.zly2006.zhihu.theme.UiStyle.LiquidGlass) {
+        commentGlassTokens.modalCanvas
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val commentInputBarColor = if (commentUiStyle == com.github.zly2006.zhihu.theme.UiStyle.LiquidGlass) {
+        commentGlassTokens.contentSurface
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val actionChipColor = if (commentUiStyle == com.github.zly2006.zhihu.theme.UiStyle.LiquidGlass) {
+        commentGlassTokens.segmentedContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     val actionChipIconColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     commentPendingDeletion?.let { target ->
-        AlertDialog(
+        AppAlertDialog(
             modifier = Modifier.testTag(COMMENT_DELETE_DIALOG_TAG),
             onDismissRequest = {
                 if (!isDeletingComment) {
@@ -613,7 +635,7 @@ fun CommentScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     modifier = Modifier.testTag(COMMENT_DELETE_CONFIRM_TAG),
                     enabled = !isDeletingComment,
                     onClick = {
@@ -637,7 +659,7 @@ fun CommentScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                AppTextButton(
                     modifier = Modifier.testTag(COMMENT_DELETE_CANCEL_TAG),
                     enabled = !isDeletingComment,
                     onClick = {
@@ -687,7 +709,7 @@ fun CommentScreen(
         val target = content()
         val text = commentFieldValue.text
         val replyId = replyToComment?.item?.id
-        val selected = selectedCommentAccount
+        val selected = if (isCompactCommentStyle) null else selectedCommentAccount
         coroutineScope.launch(Dispatchers.Main.immediate) {
             var sent = false
             try {
@@ -714,7 +736,7 @@ fun CommentScreen(
                             commentText = text,
                             environment = environment,
                             replyToCommentId = replyId,
-                            syncToPin = syncToPin && rootContent !is SegmentCommentHolder,
+                            syncToPin = !isCompactCommentStyle && syncToPin && rootContent !is SegmentCommentHolder,
                         )
                     } finally {
                         client?.close()
@@ -775,7 +797,7 @@ fun CommentScreen(
                     when {
                         viewModel.isLoading && viewModel.allData.isEmpty() -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
+                                AppCircularProgressIndicator()
                             }
                         }
 
@@ -877,7 +899,7 @@ fun CommentScreen(
                                                     )
                                                 }
                                             }
-                                            Button(
+                                            AppButton(
                                                 onClick = { onChildCommentClick(commentItem) },
                                                 modifier = Modifier
                                                     .height(28.dp)
@@ -942,25 +964,33 @@ fun CommentScreen(
                                     }
                                 } else {
                                     item("sorting") {
+                                        val isM3 = com.github.zly2006.zhihu.theme.LocalUiStyle.current == com.github.zly2006.zhihu.theme.UiStyle.Material3
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .layout { measurable, constraints ->
-                                                    val contentHeight = 32.dp.roundToPx()
-                                                    val placeable = measurable.measure(
-                                                        constraints.copy(
-                                                            minHeight = contentHeight,
-                                                            maxHeight = contentHeight,
-                                                        ),
-                                                    )
-                                                    layout(placeable.width, 24.dp.roundToPx()) {
-                                                        placeable.placeRelative(0, 0)
-                                                    }
-                                                },
+                                                .then(
+                                                    if (isM3) {
+                                                        Modifier.layout { measurable, constraints ->
+                                                            val contentHeight = 32.dp.roundToPx()
+                                                            val placeable = measurable.measure(
+                                                                constraints.copy(
+                                                                    minHeight = contentHeight,
+                                                                    maxHeight = contentHeight,
+                                                                ),
+                                                            )
+                                                            layout(placeable.width, 24.dp.roundToPx()) {
+                                                                placeable.placeRelative(0, 0)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        Modifier.padding(vertical = 2.dp)
+                                                    },
+                                                ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.End,
                                         ) {
-                                            SuggestionChip(
+                                            com.github.zly2006.zhihu.ui.components.AppFilterChip(
+                                                selected = viewModel.sortOrder == CommentSortOrder.SCORE,
                                                 modifier = Modifier.testTag(COMMENT_SORT_SCORE_TAG),
                                                 label = {
                                                     Text(
@@ -988,7 +1018,8 @@ fun CommentScreen(
                                                 },
                                             )
                                             Spacer(Modifier.width(12.dp))
-                                            SuggestionChip(
+                                            com.github.zly2006.zhihu.ui.components.AppFilterChip(
+                                                selected = viewModel.sortOrder == CommentSortOrder.TIME,
                                                 modifier = Modifier.testTag(COMMENT_SORT_TIME_TAG),
                                                 label = {
                                                     Text(
@@ -1072,7 +1103,7 @@ fun CommentScreen(
                                                 .padding(8.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                            AppCircularProgressIndicator(modifier = Modifier.size(24.dp))
                                         }
                                     }
                                 }
@@ -1120,7 +1151,7 @@ fun CommentScreen(
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    IconButton(
+                                    AppIconButton(
                                         onClick = { replyToComment = null },
                                         modifier = Modifier
                                             .size(24.dp)
@@ -1144,7 +1175,7 @@ fun CommentScreen(
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(
+                            AppIconButton(
                                 onClick = {
                                     if (showEmojiPicker) {
                                         showEmojiPicker = false
@@ -1214,103 +1245,97 @@ fun CommentScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
                             )
+
+                            if (isCompactCommentStyle) {
+                                CommentSendIconButton(
+                                    isSending = isSending,
+                                    enabled = !isSending && commentFieldValue.text.isNotBlank(),
+                                    hasText = commentFieldValue.text.isNotBlank(),
+                                    modifier = Modifier.size(24.dp),
+                                    onClick = { submitComment() },
+                                )
+                            }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (rootContent !is SegmentCommentHolder) {
-                                ExposedDropdownMenuBox(
-                                    expanded = showSyncDefaultMenu,
-                                    onExpandedChange = { showSyncDefaultMenu = it },
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .sizeIn(minHeight = 48.dp)
-                                            // 只复用锚点定位，是否打开菜单由下方的勾选动作决定。
-                                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = false)
-                                            .toggleable(
-                                                value = syncToPin || showSyncDefaultMenu,
-                                                enabled = !isSending,
-                                                role = Role.Checkbox,
-                                                onValueChange = { checked ->
-                                                    if (checked) {
-                                                        showSyncDefaultMenu = true
-                                                    } else {
-                                                        syncToPin = false
-                                                        readingSettings.putBoolean(syncPreferenceKey, false)
-                                                    }
-                                                },
-                                            ).testTag(COMMENT_SYNC_TO_PIN_TAG),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Checkbox(
-                                            checked = syncToPin || showSyncDefaultMenu,
-                                            onCheckedChange = null,
-                                            enabled = !isSending,
-                                            modifier = Modifier.padding(end = 8.dp),
-                                        )
-                                        Text("同时发布到想法", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    ExposedDropdownMenu(
+                        if (!isCompactCommentStyle) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (rootContent !is SegmentCommentHolder) {
+                                    ExposedDropdownMenuBox(
                                         expanded = showSyncDefaultMenu,
-                                        onDismissRequest = { showSyncDefaultMenu = false },
-                                        matchAnchorWidth = false,
+                                        onExpandedChange = { showSyncDefaultMenu = it },
                                     ) {
-                                        listOf(false to "只同步一次", true to "默认同步到想法").forEach { (value, label) ->
-                                            DropdownMenuItem(
-                                                text = { Text(label) },
-                                                leadingIcon = {
-                                                    if (defaultSyncToPin == value) {
-                                                        Icon(Icons.Default.Check, contentDescription = "已选择")
-                                                    } else {
-                                                        Spacer(Modifier.size(24.dp))
-                                                    }
-                                                },
-                                                modifier = Modifier.testTag(if (value) COMMENT_SYNC_DEFAULT_ON_TAG else COMMENT_SYNC_DEFAULT_OFF_TAG),
-                                                onClick = {
-                                                    syncToPin = true
-                                                    readingSettings.putBoolean(syncPreferenceKey, value)
-                                                    defaultSyncToPin = value
-                                                    showSyncDefaultMenu = false
-                                                },
+                                        Row(
+                                            modifier = Modifier
+                                                .sizeIn(minHeight = 48.dp)
+                                                // 只复用锚点定位，是否打开菜单由下方的勾选动作决定。
+                                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = false)
+                                                .toggleable(
+                                                    value = syncToPin || showSyncDefaultMenu,
+                                                    enabled = !isSending,
+                                                    role = Role.Checkbox,
+                                                    onValueChange = { checked ->
+                                                        if (checked) {
+                                                            showSyncDefaultMenu = true
+                                                        } else {
+                                                            syncToPin = false
+                                                            readingSettings.putBoolean(syncPreferenceKey, false)
+                                                        }
+                                                    },
+                                                ).testTag(COMMENT_SYNC_TO_PIN_TAG),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            AppCheckbox(
+                                                checked = syncToPin || showSyncDefaultMenu,
+                                                onCheckedChange = null,
+                                                enabled = !isSending,
+                                                modifier = Modifier.padding(end = 8.dp),
                                             )
+                                            Text("同时发布到想法", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        AppExposedDropdownMenu(
+                                            expanded = showSyncDefaultMenu,
+                                            onDismissRequest = { showSyncDefaultMenu = false },
+                                            matchAnchorWidth = false,
+                                        ) {
+                                            listOf(false to "只同步一次", true to "默认同步到想法").forEach { (value, label) ->
+                                                AppDropdownMenuItem(
+                                                    text = { Text(label) },
+                                                    leadingIcon = {
+                                                        if (defaultSyncToPin == value) {
+                                                            Icon(Icons.Default.Check, contentDescription = "已选择")
+                                                        } else {
+                                                            Spacer(Modifier.size(24.dp))
+                                                        }
+                                                    },
+                                                    modifier = Modifier.testTag(if (value) COMMENT_SYNC_DEFAULT_ON_TAG else COMMENT_SYNC_DEFAULT_OFF_TAG),
+                                                    onClick = {
+                                                        syncToPin = true
+                                                        readingSettings.putBoolean(syncPreferenceKey, value)
+                                                        defaultSyncToPin = value
+                                                        showSyncDefaultMenu = false
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            Box(Modifier.weight(1f).padding(start = 12.dp)) {
-                                CommentAccountSelector(
-                                    selectedAccount = selectedCommentAccount,
-                                    enabled = !isSending,
-                                    onSelected = { selectedCommentAccount = it },
-                                )
-                            }
-                            IconButton(
-                                onClick = { submitComment() },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag(COMMENT_SEND_BUTTON_TAG),
-                                enabled = !isSending && commentFieldValue.text.isNotBlank(),
-                            ) {
-                                if (isSending) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                } else {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.Send,
-                                        contentDescription = "发送评论",
-                                        tint = if (commentFieldValue.text.isNotBlank()) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                        },
+                                Box(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    CommentAccountSelector(
+                                        selectedAccount = selectedCommentAccount,
+                                        enabled = !isSending,
+                                        onSelected = { selectedCommentAccount = it },
                                     )
                                 }
+                                CommentSendIconButton(
+                                    isSending = isSending,
+                                    enabled = !isSending && commentFieldValue.text.isNotBlank(),
+                                    hasText = commentFieldValue.text.isNotBlank(),
+                                    modifier = Modifier.size(48.dp),
+                                    onClick = { submitComment() },
+                                )
                             }
                         }
 
@@ -1345,7 +1370,7 @@ fun CommentScreen(
                                         items = commentEmojis,
                                         key = CommentEmoji::placeholder,
                                     ) { emoji ->
-                                        IconButton(
+                                        AppIconButton(
                                             onClick = {
                                                 val updatedValue = commentFieldValue.replaceSelection(
                                                     insert = emoji.placeholder,
@@ -1379,6 +1404,42 @@ fun CommentScreen(
         if (showPageTurnFab) {
             PageTurnFab(
                 preferenceName = "fabPageTurnComment",
+            )
+        }
+    }
+}
+
+/**
+ * 评论输入栏发送按钮，供默认和简洁两种输入栏样式复用。
+ */
+@Composable
+private fun CommentSendIconButton(
+    isSending: Boolean,
+    enabled: Boolean,
+    hasText: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    AppIconButton(
+        onClick = onClick,
+        modifier = modifier.testTag(COMMENT_SEND_BUTTON_TAG),
+        enabled = enabled,
+    ) {
+        if (isSending) {
+            AppCircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Icon(
+                Icons.AutoMirrored.Outlined.Send,
+                contentDescription = "发送评论",
+                tint = if (hasText) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
             )
         }
     }
@@ -1581,7 +1642,7 @@ private fun CommentItem(
 
             if (onDelete != null) {
                 Box {
-                    IconButton(
+                    AppIconButton(
                         onClick = { showMoreMenu = true },
                         modifier = Modifier
                             .size(24.dp)
@@ -1594,11 +1655,11 @@ private fun CommentItem(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    DropdownMenu(
+                    AppDropdownMenu(
                         expanded = showMoreMenu,
                         onDismissRequest = { showMoreMenu = false },
                     ) {
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             modifier = Modifier.testTag("comment_delete_menu_item_${commentData.id}"),
                             text = { Text("删除", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
